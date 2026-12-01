@@ -18,13 +18,22 @@
   const $cfgDebug = document.getElementById("cfgDebug");
   const $stats = document.getElementById("statsText");
   const $themeRadios = Array.from(document.querySelectorAll('input[name="cfgTheme"]'));
+  const $exportModal = document.getElementById("exportModal");
+  const $importModal = document.getElementById("importModal");
+  const $exportList = document.getElementById("exportAccountList");
+  const $exportAll = document.getElementById("exportAll");
+  const $exportCount = document.getElementById("exportCount");
+  const $exportConfirm = document.getElementById("exportConfirm");
+  const $importFileCount = document.getElementById("importFileCount");
   let currentTheme = "auto";
+  let exportPayload = null;
+  let pendingImport = null;
 
   // 版本号
   fetch(chrome.runtime.getURL("manifest.json"))
     .then((r) => r.json())
     .then((m) => {
-      if ($version) $version.textContent = m.version_name || m.version || "1.2.1";
+      if ($version) $version.textContent = m.version_name || m.version || "1.3.0-beta";
     })
     .catch(() => {});
 
@@ -224,17 +233,119 @@
     });
   }
 
-  // 导出配置
+  // 弹窗开关
+  function openModal(modal) {
+    if (modal) modal.hidden = false;
+  }
+
+  function closeModal(modal) {
+    if (modal) modal.hidden = true;
+  }
+
+  document.querySelectorAll("[data-close]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      closeModal(document.getElementById(btn.getAttribute("data-close")));
+    });
+  });
+
+  [$exportModal, $importModal].forEach((modal) => {
+    if (!modal) return;
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) closeModal(modal);
+    });
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if ($exportModal && !$exportModal.hidden) closeModal($exportModal);
+    if ($importModal && !$importModal.hidden) closeModal($importModal);
+  });
+
+  function exportAvatar(acct) {
+    const avatar = avatarUrl(acct.avatar);
+    if (!avatar) return '<span class="opts-export-account-avatar"></span>';
+    return (
+      '<img class="opts-export-account-avatar" src="' +
+      escapeHtml(avatar) +
+      '" alt="">'
+    );
+  }
+
+  function updateExportSummary() {
+    if (!$exportList) return;
+    const boxes = Array.from(
+      $exportList.querySelectorAll('input[data-export-index]')
+    );
+    const checked = boxes.filter((box) => box.checked);
+    if ($exportAll) {
+      $exportAll.disabled = boxes.length === 0;
+      $exportAll.checked = boxes.length > 0 && checked.length === boxes.length;
+      $exportAll.indeterminate =
+        checked.length > 0 && checked.length < boxes.length;
+    }
+    if ($exportCount) {
+      $exportCount.textContent = boxes.length
+        ? "已选 " + checked.length + " / " + boxes.length + " 个"
+        : "没有可导出的账号";
+    }
+    if ($exportConfirm) {
+      $exportConfirm.textContent = checked.length
+        ? "导出所选账号（" + checked.length + "）"
+        : "只导出设置和统计";
+    }
+  }
+
+  function renderExportAccounts(accounts) {
+    if (!$exportList) return;
+    $exportList.innerHTML = "";
+    if (!accounts.length) {
+      $exportList.innerHTML =
+        '<div class="opts-export-empty">还没有保存的账号，这次会只导出设置和统计。</div>';
+    } else {
+      accounts.forEach((acct, index) => {
+        const label = document.createElement("label");
+        label.className = "opts-export-account";
+        label.innerHTML =
+          '<input type="checkbox" data-export-index="' +
+          index +
+          '" checked>' +
+          exportAvatar(acct) +
+          '<span class="opts-export-account-info">' +
+          '<span class="opts-export-account-name">' +
+          escapeHtml(acct.name || "未命名账号") +
+          "</span>" +
+          '<span class="opts-export-account-mid">UID: ' +
+          escapeHtml(acct.mid || "-") +
+          "</span>" +
+          "</span>";
+        $exportList.appendChild(label);
+      });
+    }
+    updateExportSummary();
+  }
+
+  function downloadJson(data) {
+    const blob = new Blob([JSON.stringify(data, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "bili-account-switcher-config.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  // 导出配置：先选要导出的账号
   const $exportConfig = document.getElementById("exportConfig");
-  if ($exportConfig) {
+  if ($exportConfig && $exportModal) {
     $exportConfig.addEventListener("click", () => {
       chrome.storage.local.get(
         [STORAGE_KEY, "cfgAutoSwitch", "cfgShowBtn", "cfgDebug", "cfgTheme", STATS_KEY],
         (res) => {
-          const data = {
-            format: "bili-account-switcher",
-            version: 1,
-            exportedAt: new Date().toISOString(),
+          exportPayload = {
             settings: {
               cfgAutoSwitch: res.cfgAutoSwitch !== false,
               cfgShowBtn: res.cfgShowBtn !== false,
@@ -243,26 +354,124 @@
                 ? res.cfgTheme
                 : "auto",
             },
+            stats: res[STATS_KEY] || {},
             accounts: Array.isArray(res[STORAGE_KEY])
               ? res[STORAGE_KEY].map(slimAccount)
               : [],
-            stats: res[STATS_KEY] || {},
           };
-          const blob = new Blob([JSON.stringify(data, null, 2)], {
-            type: "application/json",
-          });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = "bili-account-switcher-config.json";
-          a.click();
-          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          renderExportAccounts(exportPayload.accounts);
+          openModal($exportModal);
         }
       );
     });
   }
 
-  // 导入配置
+  if ($exportAll && $exportList) {
+    $exportAll.addEventListener("change", () => {
+      $exportList
+        .querySelectorAll('input[data-export-index]')
+        .forEach((box) => {
+          box.checked = $exportAll.checked;
+        });
+      updateExportSummary();
+    });
+
+    $exportList.addEventListener("change", (e) => {
+      if (!e.target.matches('input[data-export-index]')) return;
+      updateExportSummary();
+    });
+  }
+
+  if ($exportConfirm) {
+    $exportConfirm.addEventListener("click", () => {
+      if (!exportPayload) return;
+      const selected = Array.from(
+        $exportList.querySelectorAll('input[data-export-index]:checked')
+      ).map((box) => exportPayload.accounts[Number(box.dataset.exportIndex)]);
+      downloadJson({
+        format: "bili-account-switcher",
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        settings: exportPayload.settings,
+        accounts: selected,
+        stats: exportPayload.stats,
+      });
+      exportPayload = null;
+      closeModal($exportModal);
+    });
+  }
+
+  function mergeAccountLists(current, imported) {
+    const result = current.slice();
+    const indexByKey = new Map(
+      result.map((acct, index) => [String(acct.mid || accountKey(acct)), index])
+    );
+    imported.forEach((acct) => {
+      const key = String(acct.mid || accountKey(acct));
+      if (indexByKey.has(key)) {
+        result[indexByKey.get(key)] = acct;
+      } else {
+        indexByKey.set(key, result.length);
+        result.push(acct);
+      }
+    });
+    return result;
+  }
+
+  function finishImport(message) {
+    pendingImport = null;
+    closeModal($importModal);
+    loadSettings();
+    window.alert(message);
+  }
+
+  function applyImport(mode) {
+    if (!pendingImport) return;
+    const imported = pendingImport.accounts;
+    const data = pendingImport.data;
+    chrome.storage.local.get(STORAGE_KEY, (res) => {
+      const current = Array.isArray(res[STORAGE_KEY]) ? res[STORAGE_KEY] : [];
+      if (mode === "merge") {
+        const merged = mergeAccountLists(current, imported);
+        chrome.storage.local.set({ [STORAGE_KEY]: merged }, () => {
+          finishImport(
+            "已合并 " +
+              imported.length +
+              " 个账号，本机现在共 " +
+              merged.length +
+              " 个。"
+          );
+        });
+        return;
+      }
+
+      const settings = data.settings || {};
+      chrome.storage.local.set(
+        {
+          [STORAGE_KEY]: imported,
+          cfgAutoSwitch: settings.cfgAutoSwitch !== false,
+          cfgShowBtn: settings.cfgShowBtn !== false,
+          cfgDebug: settings.cfgDebug !== false,
+          cfgTheme: ["auto", "light", "dark"].includes(settings.cfgTheme)
+            ? settings.cfgTheme
+            : "auto",
+          [STATS_KEY]: data.stats || { date: todayKey(), today: 0, total: 0 },
+        },
+        () => {
+          finishImport("已覆盖，导入 " + imported.length + " 个账号。");
+        }
+      );
+    });
+  }
+
+  const $importMerge = document.getElementById("importMerge");
+  const $importOverwrite = document.getElementById("importOverwrite");
+  if ($importMerge) $importMerge.addEventListener("click", () => applyImport("merge"));
+  if ($importOverwrite) {
+    $importOverwrite.addEventListener("click", () => applyImport("overwrite"));
+  }
+
+  // 导入配置：解析后先问合并还是覆盖
   const $importConfig = document.getElementById("importConfig");
   const $importFile = document.getElementById("importFile");
   if ($importConfig && $importFile) {
@@ -285,21 +494,11 @@
           const importedAccounts = data.accounts
             .filter((acct) => acct && typeof acct === "object")
             .map(slimAccount);
-          if (!window.confirm("导入会覆盖当前的账号和设置，继续吗？")) return;
-          const settings = data.settings || {};
-          chrome.storage.local.set(
-            {
-              [STORAGE_KEY]: importedAccounts,
-              cfgAutoSwitch: settings.cfgAutoSwitch !== false,
-              cfgShowBtn: settings.cfgShowBtn !== false,
-              cfgDebug: settings.cfgDebug !== false,
-              cfgTheme: ["auto", "light", "dark"].includes(settings.cfgTheme)
-                ? settings.cfgTheme
-                : "auto",
-              [STATS_KEY]: data.stats || { date: todayKey(), today: 0, total: 0 },
-            },
-            () => loadSettings()
-          );
+          pendingImport = { data, accounts: importedAccounts };
+          if ($importFileCount) {
+            $importFileCount.textContent = String(importedAccounts.length);
+          }
+          openModal($importModal);
         })
         .catch((err) => window.alert("导入失败：" + (err.message || err)))
         .finally(() => {

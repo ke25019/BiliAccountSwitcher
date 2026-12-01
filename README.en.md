@@ -4,7 +4,7 @@
 
 A Manifest V3 browser extension for switching between multiple Bilibili accounts on the web. It adds a **Switch account** entry above **Log out** in the Bilibili user menu, so you can change accounts without logging out and back in every time.
 
-Current version: `1.2.1`
+Current version: `1.3.0-beta`
 
 ## Features
 
@@ -16,7 +16,7 @@ Current version: `1.2.1`
 - **Add account**: opens an in-page login window with the Bilibili login page embedded. The current account is saved first, then logged out so the login form can appear; closing the window restores the previous account.
 - **Local account login**: a fourth **Local account** option next to WeChat / Weibo / QQ on the Bilibili login page, letting you log in with a saved account's cookies.
 - **Dark mode**: the injected entry, account panel, add-account window and settings page follow Bilibili's dark theme.
-- **Settings page**: account management, theme, auto refresh, debug logs, switch statistics, config import/export. The **Clear data and delete all cookies** button logs you out of Bilibili and clears the extension data.
+- **Settings page**: account management, theme, auto refresh, debug logs, switch statistics. When exporting you can choose which accounts to include; when importing you can merge or overwrite. The **Clear data and delete all cookies** button logs you out of Bilibili and clears the extension data.
 
 ## Install
 
@@ -48,6 +48,7 @@ This project includes AI-generated content. All changes were reviewed before rel
 ## Privacy and license
 
 - Account credentials stay in your local browser and are never uploaded. Cookies are replaced locally by the background script.
+- Exported config files contain login cookies. Keep them secure, do not share them, and do not upload them to cloud storage. The author is not responsible for account leaks or theft caused by improper storage.
 - This is an unofficial third-party project and is not affiliated with Bilibili.
 - Released under the [PolyForm Noncommercial License 1.0.0](LICENSE). Personal use is free; commercial use is not allowed.
 - Repository: https://github.com/ke25019/BiliAccountSwitcher

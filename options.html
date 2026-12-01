@@ -59,7 +59,7 @@
     <section class="opts-card">
       <h2 class="opts-section-title">数据与统计</h2>
       <p class="opts-stats" id="statsText">今日切换 0 次 · 累计切换 0 次</p>
-      <p class="opts-hint">导出的配置只包含登录相关的几个 Cookie，别随便发给别人。</p>
+      <p class="opts-hint">导出的配置只包含登录相关的几个 Cookie，请妥善保管；因个人保管不当造成的账号泄露或被盗，作者不承担责任。</p>
       <div class="opts-actions">
         <button type="button" class="opts-btn" id="resetStats">重置统计</button>
         <button type="button" class="opts-btn" id="exportConfig">导出配置</button>
@@ -90,12 +90,67 @@
 
     <footer class="opts-footer">
       <div class="opts-footer-main">
-        <div>B站多账号切换 v<span id="appVersion">1.2.1</span> · 适用于 Microsoft Edge (Chromium) 及 Chrome 系列浏览器</div>
+        <div>B站多账号切换 v<span id="appVersion">1.3.0-beta</span> · 适用于 Microsoft Edge (Chromium) 及 Chrome 系列浏览器</div>
         <div>Copyright (c) 2026 ke25019 · 基于 <a href="https://polyformproject.org/licenses/noncommercial/1.0.0" target="_blank" rel="noopener">PolyForm Noncommercial 1.0.0</a> 发布，禁止商用</div>
       </div>
       <a class="opts-repo" href="https://github.com/ke25019/BiliAccountSwitcher" target="_blank" rel="noopener">GitHub 仓库</a>
     </footer>
   </div>
+
+  <div class="opts-modal-mask" id="exportModal" hidden>
+    <div class="opts-modal" role="dialog" aria-modal="true" aria-labelledby="exportModalTitle">
+      <div class="opts-modal-head">
+        <h3 id="exportModalTitle">导出配置</h3>
+        <button type="button" class="opts-modal-close" data-close="exportModal" aria-label="关闭">×</button>
+      </div>
+      <p class="opts-modal-desc">选择要导出的账号。设置和统计会一起写进文件。</p>
+      <div class="opts-export-toolbar">
+        <label class="opts-export-all">
+          <input type="checkbox" id="exportAll" checked>
+          <span>全选</span>
+        </label>
+        <span class="opts-export-count" id="exportCount">已选 0 个</span>
+      </div>
+      <div class="opts-export-list" id="exportAccountList"></div>
+      <p class="opts-modal-warning">
+        导出的文件包含账号登录 Cookie。请只保存在自己信得过的地方，不要发给别人或上传到网盘。
+        因个人保管不当导致账号泄露、被盗或其他损失，作者不承担责任。
+      </p>
+      <div class="opts-modal-actions">
+        <button type="button" class="opts-btn" data-close="exportModal">取消</button>
+        <button type="button" class="opts-btn opts-btn-primary" id="exportConfirm">导出所选账号</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="opts-modal-mask" id="importModal" hidden>
+    <div class="opts-modal" role="dialog" aria-modal="true" aria-labelledby="importModalTitle">
+      <div class="opts-modal-head">
+        <h3 id="importModalTitle">导入配置</h3>
+        <button type="button" class="opts-modal-close" data-close="importModal" aria-label="关闭">×</button>
+      </div>
+      <p class="opts-modal-desc">
+        文件里有 <strong id="importFileCount">0</strong> 个账号。选择怎么处理：
+      </p>
+      <div class="opts-import-options">
+        <button type="button" class="opts-import-choice" id="importMerge">
+          <strong>合并</strong>
+          <span>保留本机现有账号；同一个 UID 用导入文件里的数据更新，新增的加到后面。本机设置和统计不变。</span>
+        </button>
+        <button type="button" class="opts-import-choice opts-import-choice-danger" id="importOverwrite">
+          <strong>覆盖</strong>
+          <span>清空本机现有账号，账号、设置和统计全部使用导入文件。</span>
+        </button>
+      </div>
+      <p class="opts-modal-warning">
+        导入前请确认文件来源可信。Cookie 泄露、账号被盗等风险由使用者自行承担，作者不承担责任。
+      </p>
+      <div class="opts-modal-actions">
+        <button type="button" class="opts-btn" data-close="importModal">取消</button>
+      </div>
+    </div>
+  </div>
+
   <script src="options.js"></script>
 </body>
 </html>
