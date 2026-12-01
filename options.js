@@ -33,7 +33,7 @@
   fetch(chrome.runtime.getURL("manifest.json"))
     .then((r) => r.json())
     .then((m) => {
-      if ($version) $version.textContent = m.version_name || m.version || "1.3.1-beta";
+      if ($version) $version.textContent = m.version_name || m.version || "1.4.0";
     })
     .catch(() => {});
 
