@@ -33,7 +33,7 @@
   fetch(chrome.runtime.getURL("manifest.json"))
     .then((r) => r.json())
     .then((m) => {
-      if ($version) $version.textContent = m.version_name || m.version || "1.3.0-beta";
+      if ($version) $version.textContent = m.version_name || m.version || "1.3.1-beta";
     })
     .catch(() => {});
 
@@ -403,6 +403,7 @@
 
   function mergeAccountLists(current, imported) {
     const result = current.slice();
+    let added = 0;
     const indexByKey = new Map(
       result.map((acct, index) => [String(acct.mid || accountKey(acct)), index])
     );
@@ -413,16 +414,18 @@
       } else {
         indexByKey.set(key, result.length);
         result.push(acct);
+        added += 1;
       }
     });
-    return result;
+    return { accounts: result, added };
   }
 
   function finishImport(message) {
     pendingImport = null;
     closeModal($importModal);
     loadSettings();
-    window.alert(message);
+    // 等弹窗先收起来，再弹结果，避免两个窗口叠在一起
+    setTimeout(() => window.alert(message), 40);
   }
 
   function applyImport(mode) {
@@ -433,12 +436,12 @@
       const current = Array.isArray(res[STORAGE_KEY]) ? res[STORAGE_KEY] : [];
       if (mode === "merge") {
         const merged = mergeAccountLists(current, imported);
-        chrome.storage.local.set({ [STORAGE_KEY]: merged }, () => {
+        chrome.storage.local.set({ [STORAGE_KEY]: merged.accounts }, () => {
           finishImport(
             "已合并 " +
-              imported.length +
+              merged.added +
               " 个账号，本机现在共 " +
-              merged.length +
+              merged.accounts.length +
               " 个。"
           );
         });
